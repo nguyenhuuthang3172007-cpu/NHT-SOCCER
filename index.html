@@ -835,6 +835,15 @@ async function loadGoals(){
   goalsLoaded=true;
 }
 
+// Escape values before inserting them into HTML attributes.
+function escAttr(value){
+  return String(value ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
 function goalInitials(value){
   return String(value||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'?';
 }
