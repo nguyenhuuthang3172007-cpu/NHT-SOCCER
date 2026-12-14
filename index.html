@@ -735,8 +735,8 @@
   <div id="knockoutDesignAdmin" class="ko-design-admin hide">
     <h3>THIẾT LẬP GIAO DIỆN KNOCK OUT · ADMIN</h3>
     <div class="ko-design-grid">
-      <div><label>LOGO GIẢI ĐẤU</label><input id="koBadgeFile" type="file" accept="image/*"><img id="koBadgePreview" class="ko-design-preview ko-pickable" alt="Logo giải đấu" title="Nhấn để chọn từ thư viện" onclick="openKoGalleryPicker('badge')"></div>
-      <div><label>LOGO CUP</label><input id="koTrophyFile" type="file" accept="image/*"><img id="koTrophyPreview" class="ko-design-preview ko-pickable" alt="Logo cup" title="Nhấn để chọn từ thư viện" onclick="openKoGalleryPicker('trophy')"></div>
+      <div><label>LOGO GIẢI ĐẤU</label><input id="koBadgeFile" type="file" accept="image/*"><img id="koBadgePreview" class="ko-design-preview ko-pickable" alt="Logo giải đấu" title="Nhấn để chọn ảnh từ album điện thoại" onclick="chooseKnockoutBrandImage('badge')"></div>
+      <div><label>LOGO CUP</label><input id="koTrophyFile" type="file" accept="image/*"><img id="koTrophyPreview" class="ko-design-preview ko-pickable" alt="Logo cup" title="Nhấn để chọn ảnh từ album điện thoại" onclick="chooseKnockoutBrandImage('trophy')"></div>
       <div><label>TÊN GIẢI ĐẤU</label><input id="koCompetitionName" maxlength="80" placeholder="NHT SOCCER CUP"></div>
     </div>
     <div class="ko-design-actions"><button type="button" class="comp-btn" onclick="saveKnockoutDesign()">LƯU THIẾT LẬP KNOCK OUT</button></div>
@@ -1714,6 +1714,27 @@ let knockoutDesign={badge:'',trophy:'',title:'NHT SOCCER CUP'};
 function applyKnockoutDesign(v={}){knockoutDesign={badge:v.badge||'',trophy:v.trophy||'',title:v.title||'NHT SOCCER CUP'};const b=document.getElementById('koBadgePreview'),t=document.getElementById('koTrophyPreview'),n=document.getElementById('koCompetitionName');if(b){b.src=knockoutDesign.badge||NHT_KO_BADGE;b.style.display='block'}if(t){t.src=knockoutDesign.trophy||NHT_KO_TROPHY;t.style.display='block'}if(n)n.value=knockoutDesign.title;renderTournamentMatches()}
 let koGalleryTarget='badge';
 let knockoutSlotLogos={};
+// Mở album ảnh gốc của iPhone/Android và lưu logo giải/cup ngay sau khi chọn.
+function chooseKnockoutBrandImage(target){
+ if(!isAdminUser(currentUser)){openAuth();return;}
+ const input=document.createElement('input');input.type='file';input.accept='image/*';input.setAttribute('aria-label',target==='badge'?'Chọn logo giải đấu từ album ảnh':'Chọn logo cup từ album ảnh');
+ input.addEventListener('change',async()=>{
+  const file=input.files&&input.files[0];if(!file)return;
+  const msg=document.getElementById('koDesignMsg');
+  try{
+   if(msg)msg.textContent='Đang tải ảnh từ album và lưu thiết lập...';
+   const url=await uploadLocalImage(file,'knockout-branding');
+   const next={...knockoutDesign,[target]:url};
+   const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:'knockout_design',settings:next,updated_at:new Date().toISOString()},{onConflict:'id'});
+   if(r.error)throw r.error;
+   applyKnockoutDesign(next);
+   if(msg)msg.textContent=target==='badge'?'Đã đổi logo giải đấu từ album điện thoại.':'Đã đổi logo cup từ album điện thoại.';
+  }catch(e){if(msg)msg.textContent='Không thể cập nhật ảnh: '+(e.message||e);else alert('Không thể cập nhật ảnh: '+(e.message||e));}
+ });
+ // input.click() phải chạy trực tiếp trong thao tác chạm để Safari mở Photos.
+ input.click();
+}
+
 function closeKoGalleryPicker(){document.getElementById('koGalleryOverlay')?.classList.add('hide')}
 async function openKoGalleryPicker(target){
  if(!isAdminUser(currentUser)){openAuth();return}
@@ -1802,7 +1823,7 @@ function renderKnockoutBracket(rows){
  const leftQ=bins.qf.slice(0,2),rightQ=bins.qf.slice(2,4);
  const leftS=bins.sf.slice(0,1),rightS=bins.sf.slice(1,2);
  const badge=knockoutDesign.badge||NHT_KO_BADGE,trophy=knockoutDesign.trophy||NHT_KO_TROPHY,title=knockoutDesign.title||'NHT SOCCER CUP';
- const columns=`${has32?renderKoColumn('ROUND OF 32','r32',left32,8):''}${renderKoColumn('ROUND OF 16','r16',left16,4)}${renderKoColumn('QUARTER FINAL','qf',leftQ,2)}${renderKoColumn('SEMI FINAL','sf',leftS,1)}<div class="ko-center"><h2 class="ko-final-heading">FINAL</h2><img class="ko-badge ${isAdminUser(currentUser)?'ko-pickable':''}" src="${esc(badge)}" alt="Logo giải đấu" ${isAdminUser(currentUser)?'title="Nhấn để đổi logo giải đấu" onclick="openKoGalleryPicker(\'badge\')"':''}><div class="ko-final-match">${koMatchCard(bins.final[0]||null,'FINAL','final',0)}</div><img class="ko-trophy ${isAdminUser(currentUser)?'ko-pickable':''}" src="${esc(trophy)}" alt="Logo cup" ${isAdminUser(currentUser)?'title="Nhấn để đổi logo cup" onclick="openKoGalleryPicker(\'trophy\')"':''}><div class="ko-third-title">3RD PLACE</div><div class="ko-third">${koMatchCard(bins.third[0]||null,'3RD PLACE','third',0)}</div><div class="ko-cup-name">${esc(title)}</div></div>${renderKoColumn('SEMI FINAL','sf',rightS,1)}${renderKoColumn('QUARTER FINAL','qf',rightQ,2)}${renderKoColumn('ROUND OF 16','r16',right16,4)}${has32?renderKoColumn('ROUND OF 32','r32',right32,8):''}`;
+ const columns=`${has32?renderKoColumn('ROUND OF 32','r32',left32,8):''}${renderKoColumn('ROUND OF 16','r16',left16,4)}${renderKoColumn('QUARTER FINAL','qf',leftQ,2)}${renderKoColumn('SEMI FINAL','sf',leftS,1)}<div class="ko-center"><h2 class="ko-final-heading">FINAL</h2><img class="ko-badge ${isAdminUser(currentUser)?'ko-pickable':''}" src="${esc(badge)}" alt="Logo giải đấu" ${isAdminUser(currentUser)?'title="Nhấn để đổi logo giải đấu" data-brand="badge" onclick="chooseKnockoutBrandImage(this.dataset.brand)"':''}><div class="ko-final-match">${koMatchCard(bins.final[0]||null,'FINAL','final',0)}</div><img class="ko-trophy ${isAdminUser(currentUser)?'ko-pickable':''}" src="${esc(trophy)}" alt="Logo cup" ${isAdminUser(currentUser)?'title="Nhấn để đổi logo cup" data-brand="trophy" onclick="chooseKnockoutBrandImage(this.dataset.brand)"':''}><div class="ko-third-title">3RD PLACE</div><div class="ko-third">${koMatchCard(bins.third[0]||null,'3RD PLACE','third',0)}</div><div class="ko-cup-name">${esc(title)}</div></div>${renderKoColumn('SEMI FINAL','sf',rightS,1)}${renderKoColumn('QUARTER FINAL','qf',rightQ,2)}${renderKoColumn('ROUND OF 16','r16',right16,4)}${has32?renderKoColumn('ROUND OF 32','r32',right32,8):''}`;
  const board=`<div class="knockout-board-wrap"><div class="knockout-board ${has32?'has-r32':''}">${columns}</div></div>`;
  const extra=bins.other.length?`<div class="ko-extra"><div class="match-round">OTHER KNOCK OUT MATCHES</div><div class="fixture-grid">${bins.other.map(renderFixtureCard).join('')}</div></div>`:'';
  return board+extra;
