@@ -1735,7 +1735,22 @@ async function selectKoGalleryImage(index){
  }catch(e){const grid=document.getElementById('koGalleryGrid');grid.insertAdjacentHTML('afterbegin',`<div class="ko-gallery-empty">Không thể áp dụng ảnh: ${esc(e.message||e)}</div>`)}
 }
 async function loadKnockoutSlotLogos(){if(!client)return;try{const r=await client.from(SITE_SETTINGS_TABLE).select('settings').eq('id','knockout_slot_logos').maybeSingle();if(!r.error&&r.data?.settings)knockoutSlotLogos=r.data.settings||{};}catch(e){console.warn('Knockout slot logos load',e)}}
-function openKoSlotGalleryPicker(matchId,roundKey,index,side){if(!isAdminUser(currentUser)){openAuth();return}openKoGalleryPicker(matchId?{matchId,side}:{slotKey:`${roundKey}-${index}-${side}`})}
+function openKoSlotGalleryPicker(matchId,roundKey,index,side){
+ if(!isAdminUser(currentUser)){openAuth();return}
+ // Open the device's native photo library (iOS Photos / Android gallery), not the site's uploaded gallery.
+ const input=document.createElement('input');input.type='file';input.accept='image/*';input.setAttribute('aria-label','Chọn logo từ album ảnh trên điện thoại');
+ input.addEventListener('change',async()=>{
+  const file=input.files&&input.files[0];if(!file)return;
+  try{
+   const url=await uploadLocalImage(file,'knockout-slot-logos');
+   if(matchId){const field=side==='away'?'away_logo_url':'home_logo_url';const r=await client.from(FIXTURES_TABLE).update({[field]:url}).eq('id',matchId);if(r.error)throw r.error;}
+   else{const key=`${roundKey}-${index}-${side}`,next={...knockoutSlotLogos,[key]:url};const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:'knockout_slot_logos',settings:next,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;knockoutSlotLogos=next;}
+   await loadTournamentMatches();
+  }catch(e){alert('Không thể thêm logo: '+(e.message||e));}
+ });
+ // Must be called directly from the tap so Safari can present the Photos picker.
+ input.click();
+}
 async function loadKnockoutDesign(){if(!client)return;try{const r=await client.from(SITE_SETTINGS_TABLE).select('settings').eq('id','knockout_design').maybeSingle();if(!r.error&&r.data?.settings)applyKnockoutDesign(r.data.settings);else applyKnockoutDesign(knockoutDesign)}catch(e){console.warn('Knockout design load',e)}}
 async function saveKnockoutDesign(){if(!isAdminUser(currentUser)){openAuth();return}const msg=document.getElementById('koDesignMsg');try{msg.textContent='Đang tải logo và lưu thiết lập...';const badgeFile=document.getElementById('koBadgeFile')?.files?.[0],trophyFile=document.getElementById('koTrophyFile')?.files?.[0];const [badge,trophy]=await Promise.all([badgeFile?uploadLocalImage(badgeFile,'knockout-branding'):null,trophyFile?uploadLocalImage(trophyFile,'knockout-branding'):null]);const settings={badge:badge||knockoutDesign.badge||'',trophy:trophy||knockoutDesign.trophy||'',title:document.getElementById('koCompetitionName').value.trim()||'NHT SOCCER CUP'};const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:'knockout_design',settings,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;applyKnockoutDesign(settings);document.getElementById('koBadgeFile').value='';document.getElementById('koTrophyFile').value='';msg.textContent='Đã lưu logo giải đấu, logo cup và tên giải. Tất cả khách truy cập sẽ thấy thiết lập mới.'}catch(e){msg.textContent='Không thể lưu thiết lập: '+(e.message||e)}}
 ['koBadgeFile','koTrophyFile'].forEach((id)=>document.addEventListener('change',e=>{if(e.target?.id!==id)return;const file=e.target.files?.[0],preview=document.getElementById(id==='koBadgeFile'?'koBadgePreview':'koTrophyPreview');if(file&&preview)preview.src=URL.createObjectURL(file)}));
