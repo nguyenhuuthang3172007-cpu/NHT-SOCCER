@@ -2351,4 +2351,58 @@ document.addEventListener('keydown',function(event){
 .account-panel-logout{width:100%;min-height:45px;border:1px solid #9b3449;border-radius:10px;background:linear-gradient(110deg,#b51b3b,#641021);color:#fff;font-size:11px;font-weight:950;letter-spacing:1px;cursor:pointer}
 </style>
 
+
+<style id="nht-searchbar-maroon-mobile-fix">
+/* Search dock: blend into the NHT maroon header and remove the pale gap. */
+.global-search-dock{
+  background:#300815!important;
+  margin-top:0!important;
+  padding-top:4px!important;
+  padding-bottom:8px!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.global-search-dock .v4-search{
+  background:linear-gradient(135deg,#3a0b19 0%,#260710 100%)!important;
+  border:1px solid #743044!important;
+  border-radius:14px!important;
+  box-shadow:0 5px 18px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.035)!important;
+  color:#f8e9ed!important;
+}
+.global-search-dock .v4-search input{
+  background:transparent!important;
+  color:#fff!important;
+  caret-color:#f05a78!important;
+}
+.global-search-dock .v4-search input::placeholder{
+  color:#c7a0aa!important;
+  opacity:1!important;
+}
+.global-search-dock .v4-search input::-webkit-search-cancel-button{
+  filter:invert(1) sepia(.2) saturate(1.5);
+}
+.global-search-close{
+  color:#f0788e!important;
+}
+.global-search-dock .search-empty{
+  color:#d8b8c0!important;
+  border-color:#713044!important;
+}
+@media(max-width:680px){
+  .global-search-dock{
+    top:70px!important;
+    padding:3px 13px 7px!important;
+    background:#300815!important;
+  }
+  .global-search-dock .v4-search{
+    height:58px!important;
+    padding:0 16px!important;
+    border-radius:13px!important;
+  }
+  .global-search-dock .v4-search input{
+    font-size:16px!important;
+  }
+}
+</style>
+
 </body></html>
