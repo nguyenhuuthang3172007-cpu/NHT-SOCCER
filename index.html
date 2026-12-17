@@ -2405,4 +2405,26 @@ document.addEventListener('keydown',function(event){
 }
 </style>
 
+
+<style id="nht-search-account-final-fix">
+/* Đặt ô tìm kiếm ngay sau header trong luồng trang, không chừa khoảng đỏ phía trên. */
+@media (max-width:680px){
+  .global-search-dock{
+    position:sticky!important;
+    top:0!important;
+    left:auto!important;
+    right:auto!important;
+    margin:0!important;
+    padding:0 13px 7px!important;
+    width:100%!important;
+    box-sizing:border-box!important;
+    transform:none!important;
+  }
+}
+/* Chỉ ẩn dòng vai trò trong cửa sổ tài khoản; không ảnh hưởng khu vực khác. */
+#accountPanelOverlay #accountPanelRole{
+  display:none!important;
+}
+</style>
+
 </body></html>
