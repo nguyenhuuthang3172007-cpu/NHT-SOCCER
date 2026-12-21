@@ -879,6 +879,7 @@
 #championsItems .champ-history-list{touch-action:pan-y}
 </style>
 
+<style id="nht-goal-delete-x-style">.goals-list .goal-row{position:relative;padding-top:38px}.goal-row-delete-x{position:absolute;right:10px;top:8px;width:27px;height:27px;display:grid;place-items:center;border:1px solid #a83a4d;border-radius:50%;background:#4b101b;color:#fff;font-size:20px;line-height:1;font-weight:900;cursor:pointer;z-index:3}.goal-row-delete-x:active{transform:scale(.94)}@media(max-width:680px){.goal-row-delete-x{right:8px;top:7px;width:26px;height:26px}}</style>
 <style id="nht-inline-edit-affordance">.quick-stat{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-decoration-color:#d7a34a;text-underline-offset:4px}.quick-stat:active,.goal-count:active,.fixture-team-name:active,.fixture-score:active{opacity:.7}.quick-match-logo{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.quick-match-logo input{display:none}.cw-champion-photo[onclick],#cwChampionDisplay[onclick]{cursor:pointer}</style>
 <style>#tournamentNav .expand-arrow{display:none!important}</style>
 </head><body>
@@ -1444,6 +1445,7 @@ function renderGoals(mode=goalsMode){
       ? `<img class="goal-avatar" src="${escAttr(avatar)}" loading="lazy" decoding="async" alt="${escAttr(x.name||'Cầu thủ')}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><div class="goal-avatar-fallback">${esc(goalInitials(x.name))}</div>`
       : `<div class="goal-avatar-fallback" style="display:grid">${esc(goalInitials(x.name))}</div>`;
     return `<article class="goal-row" data-goal-drag-id="${escAttr(x.id)}" data-goal-drag-mode="${targetMode}">
+      ${admin?`<button type="button" class="goal-row-delete-x" title="Xóa cầu thủ" aria-label="Xóa ${escAttr(x.name||'cầu thủ')}" onclick="event.stopPropagation();deleteGoal('${escAttr(x.id)}','${targetMode}')">×</button>`:''}
       <div class="goal-rank">${i+1}</div>
       ${admin?`<label class="quick-goal-image" title="Nhấn để đổi ảnh cầu thủ">${avatarHtml}<input type="file" accept="image/*" hidden onchange='quickChangeGoalImage("${x.id}","avatar",this,"${targetMode}")'></label>`:avatarHtml}
       <div class="goal-info">
@@ -1474,7 +1476,7 @@ function renderGoals(mode=goalsMode){
         <span class="goal-image-note">${logoIsData?'Đã lưu logo tải lên. Chọn tệp mới nếu muốn thay logo.':'Dán liên kết logo hoặc chọn tệp từ thiết bị.'}</span>
       </div>
       <div class="goal-admin-actions">
-        <button class="goal-btn save" onclick="saveGoal('${x.id}')">LƯU THAY ĐỔI</button>
+        <button class="goal-btn save" onclick="saveGoal('${x.id}','${targetMode}')">LƯU THAY ĐỔI</button>
         <button class="goal-btn delete" onclick="deleteGoal('${x.id}')">XÓA</button>
       </div>`:''}
     </article>`;
@@ -1613,11 +1615,11 @@ async function submitNewGoal(e){
   }catch(err){alert('Không thể thêm cầu thủ hoặc tải ảnh lên kho Storage. Chi tiết: '+(err.message||err));}
   finally{btn.disabled=false;btn.textContent='LƯU CẦU THỦ';}
 }
-async function saveGoal(id){
+async function saveGoal(id,mode=goalsMode){
   if(!isAdminUser(currentUser)){alert('Chỉ Admin mới được chỉnh sửa.');return}
   const name=document.getElementById('gn-'+id)?.value.trim()||'',team=document.getElementById('gt-'+id)?.value.trim()||'';
   const goals=Math.max(0,Number(document.getElementById('gg-'+id)?.value)||0),rank_order=Math.max(0,Number(document.getElementById('gr-'+id)?.value)||0);
-  const table=activeGoalsTable();
+  const table=mode==='year'?YEAR_GOALS_TABLE:GOALS_TABLE;
   const logoInput=document.getElementById('gl-'+id)?.value.trim()||'',avatarInput=document.getElementById('ga-'+id)?.value.trim()||'';
   const existingLogo=document.getElementById('glexisting-'+id)?.value||'',existingAvatar=document.getElementById('gaexisting-'+id)?.value||'';
   const data={name,team,goals,rank_order,logo_url:logoInput||existingLogo,avatar_url:avatarInput||existingAvatar};
@@ -1649,12 +1651,15 @@ async function saveGoalRank(id,mode=goalsMode){
   // Các cầu thủ còn lại được tự động đẩy lên/xuống để không trùng hạng.
 }
 
-async function deleteGoal(id){
+async function deleteGoal(id,mode=goalsMode){
   if(!isAdminUser(currentUser))return;
-  if(!confirm('Xóa cầu thủ này khỏi danh mục Tổng số bàn thắng?'))return;
-  const r=await client.from(activeGoalsTable()).delete().eq('id',id);
-  if(r.error){alert('Không thể xóa: '+r.error.message);return}
-  await loadGoals();
+  const targetMode=mode==='year'?'year':'all',table=targetMode==='year'?YEAR_GOALS_TABLE:GOALS_TABLE;
+  const rows=goalRowsForTable(table),row=rows.find(x=>String(x.id)===String(id));if(!row)return;
+  if(!confirm(`Bạn có chắc muốn xóa cầu thủ "${row.name||'này'}" khỏi bảng ${targetMode==='year'?'TỔNG BÀN THẮNG 1 NĂM':'TOTAL GOALS'}? Thao tác này không thể hoàn tác.`))return;
+  const r=await client.from(table).delete().eq('id',id);
+  if(r.error){alert('Không thể xóa cầu thủ: '+r.error.message);return}
+  setGoalRowsForTable(table,rows.filter(x=>String(x.id)!==String(id)));
+  saveGoalRowsCache(table,goalRowsForTable(table));renderGoals(targetMode);
 }
 function updateStatsUI(){
   const g=document.getElementById('totalGoalsHome'),m=document.getElementById('totalMatchesHome'),a=document.getElementById('totalGalleryHome');
@@ -2583,6 +2588,22 @@ async function champHistoryQuickLogoSave(id,index,input){
 
 
 <script id="nht-inline-quick-edit-fixes">
+async function quickChangeGoalImage(id,type,input,mode='all'){
+ if(!isAdminUser(currentUser))return;
+ const file=input?.files?.[0];if(!file)return;
+ if(!file.type||!file.type.startsWith('image/')){alert('Vui lòng chọn tệp hình ảnh hợp lệ.');input.value='';return;}
+ const table=mode==='year'?YEAR_GOALS_TABLE:GOALS_TABLE;
+ const rows=goalRowsForTable(table),row=rows.find(x=>String(x.id)===String(id));
+ if(!row){alert('Không tìm thấy cầu thủ trong bảng đang chọn.');input.value='';return;}
+ try{
+  const field=type==='avatar'?'avatar_url':'logo_url';
+  const url=await uploadGoalImage(file,table,id,field);
+  const result=await client.from(table).update({[field]:url}).eq('id',id);
+  if(result.error)throw result.error;
+  row[field]=url;saveGoalRowsCache(table,rows);renderGoals(mode);
+ }catch(err){alert('Không thể đổi '+(type==='avatar'?'ảnh cầu thủ':'logo đội bóng')+': '+(err.message||err));}
+ finally{if(input)input.value='';}
+}
 async function quickEditGoalText(id,field,mode='all'){
  if(!isAdminUser(currentUser))return;
  const table=mode==='year'?YEAR_GOALS_TABLE:GOALS_TABLE,rows=goalRowsForTable(table),row=rows.find(x=>String(x.id)===String(id));if(!row)return;
