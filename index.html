@@ -1165,6 +1165,7 @@ body.reg-national-lock{overflow:hidden}
     <div><label>TỶ SỐ ĐỘI KHÁCH</label><input id="matchAwayScoreInput" type="number" min="0" placeholder="—"></div>
     <div class="form-actions"><button type="button" class="comp-btn secondary" onclick="hideMatchForm()">HỦY</button><button class="comp-btn" type="submit">LƯU TRẬN ĐẤU</button></div>
   </form>
+  <input id="koFullImageInput" type="file" accept="image/*" hidden onchange="chooseKnockoutFullImage(this)">
   <div id="matchesList"><div class="comp-empty">Đang tải lịch thi đấu...</div></div>
 </section>
 
@@ -1402,7 +1403,7 @@ function go(p){
     || Object.prototype.hasOwnProperty.call(ballonSubAwards,p)
     || Object.prototype.hasOwnProperty.call(awardSubCategories,p)) activeNavGroup='trophyRoomGroup';
   else if(['super-ballon-dor-winner','ballon-dor-winner','champ-nht','champ-ucl','champ-club','champ-int'].includes(p)) activeNavGroup='championsGroup';
-  setExclusiveNavGroup(activeNavGroup);if(p==='admin'&&!isAdminUser(currentUser)){alert('Chỉ tài khoản Admin mới được truy cập khu vực quản trị.');return}try{localStorage.setItem('nht_soccer_last_page',p)}catch(e){}document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+p)?.classList.add('active');renderCategoryQuickTabs(p);document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));if(ballonSubAwards[p])document.getElementById('ballonDorNav')?.classList.add('active');for(const [parent,group] of Object.entries(awardSubGroups)){if(awardSubCategories[p]&&awardSubCategories[p][1]===group.title){const suffix=({'award-nht':'Nht','award-int':'Int','award-ucl':'Ucl','award-club':'Club'})[parent];document.getElementById('award'+suffix+'Nav')?.classList.add('active');}}const t={'home':'HOME','members':'TEAM NHT SOCCER','civil-war':'NHT CIVIL WAR','live':'LIVE','goals':'TOTAL GOALS','group-stage':'GROUP STAGE','matches':'MATCHES','registration':'TOURNAMENT REGISTRATION',...Object.fromEntries(Object.entries(awards).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(champs).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(specialAwards).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(ballonSubAwards).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(awardSubCategories).map(([k,v])=>[k,v[0]]))};document.getElementById('title').textContent=t[p]||'NHT SOCCER';if(!['ballon-dor','award-nht','award-ucl','award-club','award-int'].includes(p))closeMobileNav();scrollTo({top:0,behavior:'smooth'});if(p==='live')loadLive();if(p==='goals')loadGoals();if(p==='group-stage')loadGroupStage();if(p==='matches'){setMatchStage(activeMatchStage);loadTournamentMatches();loadKnockoutDesign();loadKnockoutSlotLogos().then(()=>renderTournamentMatches());}if(p==='admin')loadAdminGallery();if(p==='registration')loadTournamentRegistrations();if(awards[p]||champs[p]||specialAwards[p]||ballonSubAwards[p]||awardSubCategories[p])loadGallery(p);
+  setExclusiveNavGroup(activeNavGroup);if(p==='admin'&&!isAdminUser(currentUser)){alert('Chỉ tài khoản Admin mới được truy cập khu vực quản trị.');return}try{localStorage.setItem('nht_soccer_last_page',p)}catch(e){}document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+p)?.classList.add('active');renderCategoryQuickTabs(p);document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));if(ballonSubAwards[p])document.getElementById('ballonDorNav')?.classList.add('active');for(const [parent,group] of Object.entries(awardSubGroups)){if(awardSubCategories[p]&&awardSubCategories[p][1]===group.title){const suffix=({'award-nht':'Nht','award-int':'Int','award-ucl':'Ucl','award-club':'Club'})[parent];document.getElementById('award'+suffix+'Nav')?.classList.add('active');}}const t={'home':'HOME','members':'TEAM NHT SOCCER','civil-war':'NHT CIVIL WAR','live':'LIVE','goals':'TOTAL GOALS','group-stage':'GROUP STAGE','matches':'MATCHES','registration':'TOURNAMENT REGISTRATION',...Object.fromEntries(Object.entries(awards).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(champs).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(specialAwards).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(ballonSubAwards).map(([k,v])=>[k,v[0]])),...Object.fromEntries(Object.entries(awardSubCategories).map(([k,v])=>[k,v[0]]))};document.getElementById('title').textContent=t[p]||'NHT SOCCER';if(!['ballon-dor','award-nht','award-ucl','award-club','award-int'].includes(p))closeMobileNav();scrollTo({top:0,behavior:'smooth'});if(p==='live')loadLive();if(p==='goals')loadGoals();if(p==='group-stage')loadGroupStage();if(p==='matches'){setMatchStage(activeMatchStage);loadTournamentMatches();loadKnockoutDesign();loadKnockoutSlotLogos().then(()=>renderTournamentMatches());loadKnockoutFullImage();}if(p==='admin')loadAdminGallery();if(p==='registration')loadTournamentRegistrations();if(awards[p]||champs[p]||specialAwards[p]||ballonSubAwards[p]||awardSubCategories[p])loadGallery(p);
 /* Category navigation is shown as horizontal tabs inside the active page. */
 }
 document.querySelectorAll('#nav button[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));
@@ -2971,14 +2972,37 @@ async function nhtKoEditScore(matchId,key,index){
  }catch(e){alert('Không thể lưu tỷ số: '+(e.message||e));}
 }
 function nhtKoPair(row,key,index,boxes){return nhtKoSlotButton(row,key,index,'home',boxes[0])+nhtKoSlotButton(row,key,index,'away',boxes[1])}
+let knockoutFullImage='';
+let knockoutFullImageLoaded=false;
 function renderKnockoutBracket(rows){
- const bins={r16:[],qf:[],sf:[],final:[],third:[],r32:[],other:[]};rows.forEach(x=>{const k=koRoundKey(x.round_name);(bins[k]||bins.other).push(x)});Object.values(bins).forEach(a=>a.sort((x,y)=>String(x.created_at||x.match_date||'').localeCompare(String(y.created_at||y.match_date||''))));const slots=[];
- [151,416,696,961].forEach((y,i)=>{const l=bins.r16[i]||null,r=bins.r16[i+4]||null;slots.push(nhtKoPair(l,'r16',i,[[54,y,95,50],[162,y,96,50]]),nhtKoMeta(l,'r16',i,156,y+58));slots.push(nhtKoPair(r,'r16',i+4,[[1792,y,95,50],[1900,y,96,50]]),nhtKoMeta(r,'r16',i+4,1894,y+58));});
- [283,809].forEach((y,i)=>{const l=bins.qf[i]||null,r=bins.qf[i+2]||null;slots.push(nhtKoPair(l,'qf',i,[[277,y,118,74],[437,y,117,74]]),nhtKoMeta(l,'qf',i,415,y+80));slots.push(nhtKoPair(r,'qf',i+2,[[1515,y,118,74],[1677,y,118,74]]),nhtKoMeta(r,'qf',i+2,1655,y+80));});
- const sl=bins.sf[0]||null,sr=bins.sf[1]||null;slots.push(nhtKoPair(sl,'sf',0,[[433,525,143,90],[646,525,144,90]]),nhtKoMeta(sl,'sf',0,612,625));slots.push(nhtKoPair(sr,'sf',1,[[1280,525,144,90],[1488,528,144,90]]),nhtKoMeta(sr,'sf',1,1450,625));
- const f=bins.final[0]||null,t=bins.third[0]||null;slots.push(nhtKoPair(f,'final',0,[[826,208,167,105],[1077,208,167,105]]),nhtKoMeta(f,'final',0,1035,325));slots.push(nhtKoPair(t,'third',0,[[898,884,106,67],[1067,884,106,67]]),nhtKoMeta(t,'third',0,1035,958));
- const badge=knockoutDesign.badge||NHT_KO_BADGE,trophy=knockoutDesign.trophy||NHT_KO_TROPHY,title=knockoutDesign.title||'NHT SOCCER CUP';const brands=`<button type="button" class="ko-template-brand ko-template-badge" title="Chạm để thay logo giải đấu" onclick="chooseKnockoutBrandImage('badge')"><img src="${esc(badge)}" alt="Logo giải đấu"></button><button type="button" class="ko-template-brand ko-template-trophy" title="Chạm để thay ảnh cup" onclick="chooseKnockoutBrandImage('trophy')"><img src="${esc(trophy)}" alt="Cup giải đấu"></button><div class="ko-template-title" title="Chạm để đổi tên giải" onclick="editKnockoutTitle()">${esc(title)}</div>`;
- const board=`<div class="knockout-board-wrap"><div class="ko-template-board"><img class="ko-template-bg" src="${NHT_KO_TEMPLATE_IMAGE}" alt="Sơ đồ Knock Out NHT SOCCER">${slots.join('')}${brands}</div></div>`;return board;
+ const admin=isAdminUser(currentUser);
+ const image=knockoutFullImage;
+ const content=image
+   ? `<img class="ko-full-image" src="${esc(image)}" alt="Ảnh sơ đồ Knock Out">`
+   : `<div class="ko-full-image-empty">${admin?'CHẠM ĐỂ TẢI ẢNH SƠ ĐỒ KNOCK OUT':'SƠ ĐỒ KNOCK OUT'}</div>`;
+ return `<div class="ko-full-image-wrap ${admin?'is-admin':''}" ${admin?'role="button" tabindex="0" aria-label="Chọn ảnh sơ đồ Knock Out" onclick="document.getElementById(\'koFullImageInput\').click()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();document.getElementById(\'koFullImageInput\').click()}"':''}>${content}${admin?'<span class="ko-full-image-edit">📷 CHẠM ĐỂ ĐỔI ẢNH</span>':''}</div>`;
+}
+async function loadKnockoutFullImage(){
+ if(!client||knockoutFullImageLoaded)return;
+ knockoutFullImageLoaded=true;
+ try{
+  const r=await client.from(SITE_SETTINGS_TABLE).select('settings').eq('id','knockout_full_image').maybeSingle();
+  if(r.error)throw r.error;
+  knockoutFullImage=r.data?.settings?.image||'';
+  if(activeMatchStage==='KNOCKOUT')renderTournamentMatches();
+ }catch(e){console.warn('Không tải được ảnh Knock Out:',e);}
+}
+async function chooseKnockoutFullImage(input){
+ if(!isAdminUser(currentUser)){openAuth();return;}
+ const file=input?.files?.[0];if(!file)return;
+ try{
+  const url=await uploadLocalImage(file,'knockout-full-image');
+  const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:'knockout_full_image',settings:{image:url},updated_at:new Date().toISOString()},{onConflict:'id'});
+  if(r.error)throw r.error;
+  knockoutFullImage=url;
+  renderTournamentMatches();
+ }catch(e){alert('Không thể tải/lưu ảnh sơ đồ Knock Out: '+(e.message||e));}
+ finally{input.value='';}
 }
 async function editKnockoutTitle(){if(!isAdminUser(currentUser)){openAuth();return;}const title=prompt('TÊN GIẢI ĐẤU:',knockoutDesign.title||'NHT SOCCER CUP');if(title===null)return;const next={...knockoutDesign,title:title.trim()||'NHT SOCCER CUP'};try{const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:'knockout_design',settings:next,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;applyKnockoutDesign(next)}catch(e){alert('Không thể lưu tên giải: '+(e.message||e))}}
 </script>
@@ -3056,4 +3080,13 @@ async function editKnockoutTitle(){if(!isAdminUser(currentUser)){openAuth();retu
 }
 </style>
 
+
+<style id="nht-knockout-full-image-upload">
+.ko-full-image-wrap{position:relative;width:100%;max-width:100%;aspect-ratio:2048/1151;margin:0 auto 18px;overflow:hidden;border-radius:0;background:#260710;box-sizing:border-box}
+.ko-full-image{display:block;width:100%;height:100%;object-fit:contain;background:#260710}
+.ko-full-image-empty{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#a77b87;font-size:12px;letter-spacing:2px;background:linear-gradient(145deg,#320b17,#19050a)}
+.ko-full-image-wrap.is-admin{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ko-full-image-edit{position:absolute;right:10px;bottom:10px;padding:8px 11px;border-radius:8px;background:#160509d9;border:1px solid #b34b65;color:#fff;font-size:10px;font-weight:800;letter-spacing:1px;opacity:.92}
+.ko-full-image-wrap.is-admin:active{opacity:.86}
+</style>
 </body></html>
