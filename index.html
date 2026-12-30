@@ -2086,6 +2086,7 @@ function cwRender(){
  const input=document.getElementById('cwChampionName');if(input&&document.activeElement!==input)input.value=cwData.championName||'';
  const preview=document.getElementById('cwChampionPreview');if(preview&&cwData.championImage)preview.src=cwData.championImage;
  cwRenderEditor();
+ cwBindDirectChampionEdit();
 }
 function cwRenderEditor(){const box=document.getElementById('cwEditorRows');if(!box)return;box.innerHTML=(cwData.rows||[]).map((r,i)=>`<div class="cw-edit-row" data-cw-index="${i}"><div><small>HẠNG</small><select data-cw-field="rank" aria-label="Chọn thứ hạng">${(cwData.rows||[]).map((_,n)=>`<option value="${n+1}" ${(Number(r.rank)||i+1)===n+1?'selected':''}>${n+1}</option>`).join('')}</select><button type="button" class="tiny-btn" onclick="cwMoveRank(${i},this.parentElement.querySelector('select').value)">LƯU HẠNG</button></div><label>TÊN TUYỂN THỦ<input maxlength="100" value="${cwEscape(r.name)}" data-cw-field="name"></label><label>RECORD<input maxlength="30" value="${cwEscape(r.record)}" data-cw-field="record"></label><label>LOGO / CỜ<input class="cw-file" type="file" accept="image/*" data-cw-logo></label><label>BIẾN ĐỘNG<select data-cw-field="trend"><option value="up" ${r.trend==='up'?'selected':''}>▲ Tăng</option><option value="down" ${r.trend==='down'?'selected':''}>▼ Giảm</option><option value="same" ${r.trend==='same'?'selected':''}>— Giữ</option></select></label><button class="cw-remove" type="button" onclick="cwRemoveRow(${i})">✕</button></div>`).join('');}
 async function cwLoad(){if(!client){cwRender();return;}try{const r=await client.from(SITE_SETTINGS_TABLE).select('settings').eq('id',CW_SETTINGS_ID).maybeSingle();if(!r.error&&r.data?.settings){const v=r.data.settings;if(Array.isArray(v.rows))cwData={...cwData,...v,rows:v.rows};}}catch(e){console.warn('NHT CIVIL WAR load',e);}cwRender();}
@@ -2873,42 +2874,87 @@ async function quickEditGoalGoals(id,mode='all'){
 }
 async function quickEditGroupStat(id,field,label){if(!isAdminUser(currentUser))return;const row=groupRows.find(x=>String(x.id)===String(id));if(!row)return;const raw=prompt('Nhập '+label+' mới:',String(Number(row[field])||0));if(raw===null)return;const n=Number(raw);if(!Number.isInteger(n)||n<0){alert('Giá trị phải là số nguyên không âm.');return;}const r=await client.from(GROUPS_TABLE).update({[field]:n}).eq('id',id);if(r.error){alert('Không thể cập nhật '+label+': '+r.error.message);return;}row[field]=n;await loadGroupStage();}
 async function quickEditGroupGoalDiff(id){if(!isAdminUser(currentUser))return;const row=groupRows.find(x=>String(x.id)===String(id));if(!row)return;const gf=prompt('BÀN THẮNG GHI ĐƯỢC:',String(Number(row.goals_for)||0));if(gf===null)return;const ga=prompt('BÀN THUA:',String(Number(row.goals_against)||0));if(ga===null)return;const a=Number(gf),b=Number(ga);if(!Number.isInteger(a)||a<0||!Number.isInteger(b)||b<0){alert('Số bàn phải là số nguyên không âm.');return;}const r=await client.from(GROUPS_TABLE).update({goals_for:a,goals_against:b}).eq('id',id);if(r.error){alert('Không thể cập nhật hiệu số: '+r.error.message);return;}await loadGroupStage();}
+async function cwEnsureAdmin(){
+ if(!client){alert('Không thể kết nối Supabase.');return false;}
+ try{
+   const session=await client.auth.getSession();
+   const su=session?.data?.session?.user;
+   if(su){currentUser=su;}
+   else{
+     const auth=await client.auth.getUser();
+     const u=auth?.data?.user;
+     if(u)currentUser=u;
+   }
+ }catch(e){}
+ if(!isAdminUser(currentUser)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return false;}
+ return true;
+}
 async function cwQuickEditChampionName(){
- if(!client){alert('Không thể kết nối Supabase.');return;}
- const auth=await client.auth.getUser();
- const u=auth?.data?.user; currentUser=u||null;
- if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return;}
- const v=prompt('TÊN NHÀ VÔ ĐỊCH:',cwData.championName||'');
- if(v===null)return;
- if(!v.trim()){alert('Tên không được để trống.');return;}
- const old=cwData.championName; cwData.championName=v.trim();
- const ok=await cwPersistQuickChange();
- if(!ok)cwData.championName=old;
+ const el=document.getElementById('cwChampionDisplay');
+ if(!el||el.dataset.editing==='1')return;
+ // The edit starts immediately from the tap. Authentication is checked only when saving,
+ // so mobile browsers do not lose the original user gesture.
+ const old=cwData.championName||'CHAMPION';
+ el.dataset.editing='1';
+ const input=document.createElement('input');
+ input.type='text';input.maxLength=100;input.value=old;
+ input.style.cssText='width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:2px solid #ff4262;color:#fff;font:inherit;font-weight:1000;letter-spacing:.7px;outline:none;padding:0 0 4px;margin:0;';
+ el.replaceWith(input);
+ input.focus();input.select();
+ let finished=false;
+ const finish=async(save)=>{
+   if(finished)return;finished=true;
+   const value=input.value.trim();
+   if(!save||!value){input.replaceWith(el);delete el.dataset.editing;return;}
+   const oldValue=cwData.championName;
+   try{
+     const auth=await client?.auth.getUser();
+     const u=auth?.data?.user; currentUser=u||null;
+     if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');cwRender();return;}
+     cwData.championName=value;
+     const ok=await cwPersistQuickChange();
+     if(!ok)cwData.championName=oldValue;
+   }catch(e){cwData.championName=oldValue;alert('Không thể đổi tên nhà vô địch: '+(e.message||e));}
+   cwRender();
+ };
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}});
+ input.addEventListener('blur',()=>finish(true));
 }
 async function cwQuickEditRecord(id){if(!isAdminUser(currentUser))return;const row=cwData.rows.find(x=>String(x.id)===String(id));if(!row)return;const v=prompt('RECORD (ví dụ 5-1):',row.record||'');if(v===null)return;row.record=v.trim();await cwPersistQuickChange();}
 async function cwQuickCycleTrend(id){if(!isAdminUser(currentUser))return;const row=cwData.rows.find(x=>String(x.id)===String(id));if(!row)return;row.trend=row.trend==='up'?'down':row.trend==='down'?'same':'up';await cwPersistQuickChange();}
 async function cwQuickChangeChampionImage(input){
- if(!client){alert('Không thể kết nối Supabase.');return;}
- const auth=await client.auth.getUser();
- const u=auth?.data?.user; currentUser=u||null;
- if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return;}
- const file=input.files?.[0];if(!file)return;
+ const file=input?.files?.[0];if(!file)return;
+ if(!client){alert('Không thể kết nối Supabase.');input.value='';return;}
  const old=cwData.championImage;
  try{
-  cwData.championImage=await uploadLocalImage(file,'civil-war');
-  const ok=await cwPersistQuickChange();
-  if(!ok)cwData.championImage=old;
+   const auth=await client.auth.getUser();
+   const u=auth?.data?.user; currentUser=u||null;
+   if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return;}
+   cwData.championImage=await uploadLocalImage(file,'civil-war');
+   const ok=await cwPersistQuickChange();
+   if(!ok)cwData.championImage=old;
  }catch(e){cwData.championImage=old;alert('Không thể đổi ảnh nhà vô địch: '+(e.message||e));}
- finally{input.value='';}
+ finally{input.value='';cwRender();}
 }
 function cwQuickPickChampionImage(){
- if(!client){alert('Không thể kết nối Supabase.');return;}
- const input=document.createElement('input');
- input.type='file'; input.accept='image/*'; input.style.display='none';
- input.addEventListener('change',()=>cwQuickChangeChampionImage(input),{once:true});
- document.body.appendChild(input);
+ // IMPORTANT: do not await anything before input.click(). iOS Safari can reject
+ // a file picker opened after an async boundary because the user gesture is lost.
+ let input=document.getElementById('cwDirectChampionImageInput');
+ if(!input){
+   input=document.createElement('input');
+   input.id='cwDirectChampionImageInput';input.type='file';input.accept='image/*';
+   input.style.cssText='position:fixed;left:-99999px;top:-99999px;width:1px;height:1px;opacity:0;';
+   document.body.appendChild(input);
+   input.addEventListener('change',()=>cwQuickChangeChampionImage(input));
+ }
+ input.value='';
  input.click();
- setTimeout(()=>input.remove(),60000);
+}
+function cwBindDirectChampionEdit(){
+ const photo=document.getElementById('cwChampionPhoto');
+ const name=document.getElementById('cwChampionDisplay');
+ if(photo){photo.onclick=e=>{e.preventDefault();e.stopPropagation();cwQuickPickChampionImage();};photo.title='Nhấn trực tiếp để đổi ảnh';photo.style.cursor='pointer';}
+ if(name){name.onclick=e=>{e.preventDefault();e.stopPropagation();cwQuickEditChampionName();};name.title='Nhấn trực tiếp để đổi tên';name.style.cursor='pointer';}
 }
 async function quickEditMatchField(id,field,label){if(!isAdminUser(currentUser))return;const row=fixtureRows.find(x=>String(x.id)===String(id));if(!row)return;let value=row[field]??'';if(field==='status'){value=prompt('Trạng thái: SCHEDULED, LIVE, FINISHED hoặc POSTPONED',value||'SCHEDULED');}else if(field==='match_date'){const d=prompt('Ngày thi đấu (YYYY-MM-DD):',row.match_date||'');if(d===null)return;const t=prompt('Giờ thi đấu (HH:MM):',row.match_time||'');if(t===null)return;const r=await client.from(FIXTURES_TABLE).update({match_date:d.trim(),match_time:t.trim()}).eq('id',id);if(r.error){alert('Không thể cập nhật: '+r.error.message);return;}await loadTournamentMatches();return;}else{value=prompt('Nhập '+label+' mới:',value);}if(value===null)return;const patch={[field]:String(value).trim()};const r=await client.from(FIXTURES_TABLE).update(patch).eq('id',id);if(r.error){alert('Không thể cập nhật '+label+': '+r.error.message);return;}await loadTournamentMatches();}
 async function quickEditMatchScore(id){if(!isAdminUser(currentUser))return;const row=fixtureRows.find(x=>String(x.id)===String(id));if(!row)return;const h=prompt('TỶ SỐ ĐỘI NHÀ:',row.home_score??'');if(h===null)return;const a=prompt('TỶ SỐ ĐỘI KHÁCH:',row.away_score??'');if(a===null)return;const valid=v=>v.trim()===''||(/^\d+$/.test(v.trim()));if(!valid(h)||!valid(a)){alert('Tỷ số phải là số nguyên không âm hoặc để trống.');return;}const r=await client.from(FIXTURES_TABLE).update({home_score:h.trim()===''?null:Number(h),away_score:a.trim()===''?null:Number(a)}).eq('id',id);if(r.error){alert('Không thể cập nhật tỷ số: '+r.error.message);return;}await loadTournamentMatches();}
