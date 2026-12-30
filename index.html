@@ -1219,7 +1219,7 @@ create policy "Admin manage yearly goals" on public.goal_totals_yearly for all t
     <div class="cw-admin-actions"><button type="button" class="btn" onclick="cwAddRow()">＋ THÊM TUYỂN THỦ</button><button type="button" class="btn primary" id="cwSaveBtn" onclick="cwSave()">LƯU BẢNG XẾP HẠNG</button></div>
     <div id="cwAdminMsg" class="msg"></div>
   </div>
-  <div class="civil-war-layout"><aside class="cw-champion-card"><div class="cw-champion-label">★ CURRENT CHAMPION</div><div class="cw-champion-photo" id="cwChampionPhoto" onclick="document.getElementById('cwChampionFile')?.click()" title="Nhấn để đổi ảnh nhà vô địch" style="cursor:pointer"><span>NHT<br>CHAMPION</span></div><div class="cw-champion-info"><h2 id="cwChampionDisplay" onclick="cwQuickEditChampionName()" title="Nhấn để đổi tên nhà vô địch" style="cursor:pointer">CHAMPION</h2><div class="cw-champion-sub">NHT CIVIL WAR · HALL OF FAME</div></div></aside><div class="cw-table-wrap"><div class="cw-table-title"><span>OFFICIAL RANKINGS</span><b>SEASON 2026</b></div><div class="cw-table-scroll"><table class="cw-table"><thead><tr><th>RANK</th><th>FIGHTER</th><th>RECORD</th></tr></thead><tbody id="cwRankRows"><tr><td colspan="3">Đang tải bảng xếp hạng...</td></tr></tbody></table></div></div></div>
+  <div class="civil-war-layout"><aside class="cw-champion-card"><div class="cw-champion-label">★ CURRENT CHAMPION</div><div class="cw-champion-photo" id="cwChampionPhoto" onclick="cwQuickPickChampionImage()" title="Nhấn để đổi ảnh nhà vô địch" style="cursor:pointer"><span>NHT<br>CHAMPION</span></div><div class="cw-champion-info"><h2 id="cwChampionDisplay" onclick="cwQuickEditChampionName()" title="Nhấn để đổi tên nhà vô địch" style="cursor:pointer">CHAMPION</h2><div class="cw-champion-sub">NHT CIVIL WAR · HALL OF FAME</div></div></aside><div class="cw-table-wrap"><div class="cw-table-title"><span>OFFICIAL RANKINGS</span><b>SEASON 2026</b></div><div class="cw-table-scroll"><table class="cw-table"><thead><tr><th>RANK</th><th>FIGHTER</th><th>RECORD</th></tr></thead><tbody id="cwRankRows"><tr><td colspan="3">Đang tải bảng xếp hạng...</td></tr></tbody></table></div></div></div>
 </section>
 
 <section id="page-admin" class="page">
@@ -2095,7 +2095,18 @@ function cwRemoveRow(i){if(!isAdminUser(currentUser))return;if(!confirm('Xóa tu
 async function cwMoveRank(index,wanted){if(!isAdminUser(currentUser))return;cwCollectEditor();wanted=Math.max(1,Math.min(cwData.rows.length,Number(wanted)||1));const ordered=[...cwData.rows].sort((a,b)=>(Number(a.rank)||999)-(Number(b.rank)||999));const row=cwData.rows[index];const current=ordered.findIndex(x=>x.id===row?.id);if(current<0)return;ordered.splice(current,1);ordered.splice(wanted-1,0,row);ordered.forEach((x,i)=>x.rank=i+1);cwData.rows=ordered;await cwPersistQuickChange();cwRender();}
 async function cwQuickEditName(id){if(!isAdminUser(currentUser))return;const row=cwData.rows.find(x=>String(x.id)===String(id));if(!row)return;const name=prompt('Nhập tên tuyển thủ mới:',row.name||'');if(name===null)return;if(!name.trim()){alert('Tên không được để trống.');return}row.name=name.trim();await cwPersistQuickChange();}
 async function cwQuickChangeLogo(id,input){if(!isAdminUser(currentUser))return;const file=input.files?.[0];if(!file)return;try{const row=cwData.rows.find(x=>String(x.id)===String(id));if(!row)return;row.logo=await uploadLocalImage(file,'civil-war-logos');await cwPersistQuickChange()}catch(e){alert('Không thể đổi ảnh: '+(e.message||e));input.value=''}}
-async function cwPersistQuickChange(){const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:CW_SETTINGS_ID,settings:cwData,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error){alert('Không thể lưu NHT CIVIL WAR: '+r.error.message);return}cwRender();const msg=document.getElementById('cwAdminMsg');if(msg)msg.textContent='Đã lưu thay đổi.';}
+async function cwPersistQuickChange(){
+ if(!client){alert('Không thể kết nối Supabase.');return false;}
+ const auth=await client.auth.getUser();
+ const u=auth?.data?.user;
+ currentUser=u||null;
+ if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return false;}
+ const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:CW_SETTINGS_ID,settings:cwData,updated_at:new Date().toISOString()},{onConflict:'id'});
+ if(r.error){alert('Không thể lưu NHT CIVIL WAR: '+r.error.message);return false}
+ cwRender();
+ const msg=document.getElementById('cwAdminMsg');if(msg)msg.textContent='Đã lưu thay đổi.';
+ return true;
+}
 async function cwSave(){if(!isAdminUser(currentUser)){alert('Chỉ Admin mới được lưu bảng xếp hạng.');return;}const msg=document.getElementById('cwAdminMsg'),btn=document.getElementById('cwSaveBtn');try{cwCollectEditor();const champFile=document.getElementById('cwChampionFile')?.files?.[0];if(champFile)cwData.championImage=await uploadLocalImage(champFile,'civil-war');cwData.championName=document.getElementById('cwChampionName').value.trim()||'CHAMPION';for(let i=0;i<cwData.rows.length;i++){const el=document.querySelector(`#cwEditorRows .cw-edit-row[data-cw-index="${i}"]`),file=el?.querySelector('[data-cw-logo]')?.files?.[0];if(file)cwData.rows[i].logo=await uploadLocalImage(file,'civil-war-logos');}cwData.rows.sort((a,b)=>(Number(a.rank)||999)-(Number(b.rank)||999));cwData.rows.forEach((row,index)=>row.rank=index+1);if(msg)msg.textContent='Đang lưu lên Supabase…';if(btn)btn.disabled=true;const r=await client.from(SITE_SETTINGS_TABLE).upsert({id:CW_SETTINGS_ID,settings:cwData,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;cwRender();if(msg)msg.textContent='Đã lưu bảng NHT CIVIL WAR. Dữ liệu sẽ hiển thị trên website cho mọi người.';}catch(e){if(msg)msg.textContent='Không lưu được: '+(e.message||e);}finally{if(btn)btn.disabled=false;}}
 async function uploadLocalImage(file, folder){
   if(!file)return null;
@@ -2862,14 +2873,46 @@ async function quickEditGoalGoals(id,mode='all'){
 }
 async function quickEditGroupStat(id,field,label){if(!isAdminUser(currentUser))return;const row=groupRows.find(x=>String(x.id)===String(id));if(!row)return;const raw=prompt('Nhập '+label+' mới:',String(Number(row[field])||0));if(raw===null)return;const n=Number(raw);if(!Number.isInteger(n)||n<0){alert('Giá trị phải là số nguyên không âm.');return;}const r=await client.from(GROUPS_TABLE).update({[field]:n}).eq('id',id);if(r.error){alert('Không thể cập nhật '+label+': '+r.error.message);return;}row[field]=n;await loadGroupStage();}
 async function quickEditGroupGoalDiff(id){if(!isAdminUser(currentUser))return;const row=groupRows.find(x=>String(x.id)===String(id));if(!row)return;const gf=prompt('BÀN THẮNG GHI ĐƯỢC:',String(Number(row.goals_for)||0));if(gf===null)return;const ga=prompt('BÀN THUA:',String(Number(row.goals_against)||0));if(ga===null)return;const a=Number(gf),b=Number(ga);if(!Number.isInteger(a)||a<0||!Number.isInteger(b)||b<0){alert('Số bàn phải là số nguyên không âm.');return;}const r=await client.from(GROUPS_TABLE).update({goals_for:a,goals_against:b}).eq('id',id);if(r.error){alert('Không thể cập nhật hiệu số: '+r.error.message);return;}await loadGroupStage();}
-async function cwQuickEditChampionName(){if(!isAdminUser(currentUser))return;const v=prompt('TÊN NHÀ VÔ ĐỊCH:',cwData.championName||'');if(v===null)return;if(!v.trim()){alert('Tên không được để trống.');return;}cwData.championName=v.trim();await cwPersistQuickChange();}
+async function cwQuickEditChampionName(){
+ if(!client){alert('Không thể kết nối Supabase.');return;}
+ const auth=await client.auth.getUser();
+ const u=auth?.data?.user; currentUser=u||null;
+ if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return;}
+ const v=prompt('TÊN NHÀ VÔ ĐỊCH:',cwData.championName||'');
+ if(v===null)return;
+ if(!v.trim()){alert('Tên không được để trống.');return;}
+ const old=cwData.championName; cwData.championName=v.trim();
+ const ok=await cwPersistQuickChange();
+ if(!ok)cwData.championName=old;
+}
 async function cwQuickEditRecord(id){if(!isAdminUser(currentUser))return;const row=cwData.rows.find(x=>String(x.id)===String(id));if(!row)return;const v=prompt('RECORD (ví dụ 5-1):',row.record||'');if(v===null)return;row.record=v.trim();await cwPersistQuickChange();}
 async function cwQuickCycleTrend(id){if(!isAdminUser(currentUser))return;const row=cwData.rows.find(x=>String(x.id)===String(id));if(!row)return;row.trend=row.trend==='up'?'down':row.trend==='down'?'same':'up';await cwPersistQuickChange();}
-async function cwQuickChangeChampionImage(input){if(!isAdminUser(currentUser))return;const file=input.files?.[0];if(!file)return;try{cwData.championImage=await uploadLocalImage(file,'civil-war');await cwPersistQuickChange();}catch(e){alert('Không thể đổi ảnh nhà vô địch: '+(e.message||e));}finally{input.value='';}}
+async function cwQuickChangeChampionImage(input){
+ if(!client){alert('Không thể kết nối Supabase.');return;}
+ const auth=await client.auth.getUser();
+ const u=auth?.data?.user; currentUser=u||null;
+ if(!isAdminUser(u)){alert('Vui lòng đăng nhập đúng tài khoản Admin rồi thử lại.');return;}
+ const file=input.files?.[0];if(!file)return;
+ const old=cwData.championImage;
+ try{
+  cwData.championImage=await uploadLocalImage(file,'civil-war');
+  const ok=await cwPersistQuickChange();
+  if(!ok)cwData.championImage=old;
+ }catch(e){cwData.championImage=old;alert('Không thể đổi ảnh nhà vô địch: '+(e.message||e));}
+ finally{input.value='';}
+}
+function cwQuickPickChampionImage(){
+ if(!client){alert('Không thể kết nối Supabase.');return;}
+ const input=document.createElement('input');
+ input.type='file'; input.accept='image/*'; input.style.display='none';
+ input.addEventListener('change',()=>cwQuickChangeChampionImage(input),{once:true});
+ document.body.appendChild(input);
+ input.click();
+ setTimeout(()=>input.remove(),60000);
+}
 async function quickEditMatchField(id,field,label){if(!isAdminUser(currentUser))return;const row=fixtureRows.find(x=>String(x.id)===String(id));if(!row)return;let value=row[field]??'';if(field==='status'){value=prompt('Trạng thái: SCHEDULED, LIVE, FINISHED hoặc POSTPONED',value||'SCHEDULED');}else if(field==='match_date'){const d=prompt('Ngày thi đấu (YYYY-MM-DD):',row.match_date||'');if(d===null)return;const t=prompt('Giờ thi đấu (HH:MM):',row.match_time||'');if(t===null)return;const r=await client.from(FIXTURES_TABLE).update({match_date:d.trim(),match_time:t.trim()}).eq('id',id);if(r.error){alert('Không thể cập nhật: '+r.error.message);return;}await loadTournamentMatches();return;}else{value=prompt('Nhập '+label+' mới:',value);}if(value===null)return;const patch={[field]:String(value).trim()};const r=await client.from(FIXTURES_TABLE).update(patch).eq('id',id);if(r.error){alert('Không thể cập nhật '+label+': '+r.error.message);return;}await loadTournamentMatches();}
 async function quickEditMatchScore(id){if(!isAdminUser(currentUser))return;const row=fixtureRows.find(x=>String(x.id)===String(id));if(!row)return;const h=prompt('TỶ SỐ ĐỘI NHÀ:',row.home_score??'');if(h===null)return;const a=prompt('TỶ SỐ ĐỘI KHÁCH:',row.away_score??'');if(a===null)return;const valid=v=>v.trim()===''||(/^\d+$/.test(v.trim()));if(!valid(h)||!valid(a)){alert('Tỷ số phải là số nguyên không âm hoặc để trống.');return;}const r=await client.from(FIXTURES_TABLE).update({home_score:h.trim()===''?null:Number(h),away_score:a.trim()===''?null:Number(a)}).eq('id',id);if(r.error){alert('Không thể cập nhật tỷ số: '+r.error.message);return;}await loadTournamentMatches();}
 async function quickChangeMatchLogo(id,side,input){if(!isAdminUser(currentUser))return;const file=input.files?.[0];if(!file)return;try{const url=await uploadLocalImage(file,'team-logos'),field=side==='home'?'home_logo_url':'away_logo_url';const r=await client.from(FIXTURES_TABLE).update({[field]:url}).eq('id',id);if(r.error)throw r.error;await loadTournamentMatches();}catch(e){alert('Không thể đổi logo đội bóng: '+(e.message||e));}finally{input.value='';}}
-document.getElementById('cwChampionFile')?.addEventListener('change',e=>cwQuickChangeChampionImage(e.target));
 </script>
 
 <script id="nht-rank-step-controls-v3">
