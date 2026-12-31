@@ -1319,6 +1319,7 @@ create policy "Admin manage yearly goals" on public.goal_totals_yearly for all t
     <p class="account-panel-label">ĐÃ ĐĂNG NHẬP BẰNG GOOGLE</p>
     <div id="accountPanelEmail" class="account-panel-email"></div>
     <div id="accountPanelRole" class="account-panel-role"></div>
+    <button id="accountAdminNav" class="account-admin-nav hide" type="button" onclick="closeAccountMenu();go('admin')">⚙ QUẢN LÝ TRƯNG BÀY</button>
     <div class="account-password-box">
       <h3>ĐỔI MẬT KHẨU</h3>
       <p>Đặt mật khẩu mới cho tài khoản NHT SOCCER của bạn.</p>
@@ -2410,7 +2411,7 @@ async function changeAccountPassword(){
 async function logoutFromAccountPanel(){closeAccountMenu();await logout()}
 function openAuth(){document.getElementById('overlay').classList.remove('hide')}function closeAuth(){document.getElementById('overlay').classList.add('hide')}async function signInWithGoogle(){const msg=document.getElementById('msg'),btn=document.getElementById('googleAuthBtn');if(!client){msg.textContent='Không thể kết nối Supabase. Vui lòng thử lại.';return}msg.textContent='Đang chuyển đến Google...';if(btn)btn.disabled=true;try{const r=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,queryParams:{prompt:'select_account'}}});if(r.error)throw r.error;}catch(err){msg.textContent='Không thể đăng nhập bằng Google: '+(err.message||err);if(btn)btn.disabled=false}}function toggleMode(){reg=!reg;document.getElementById('authTitle').textContent=reg?'Đăng ký tài khoản':'Đăng nhập';document.getElementById('authDesc').textContent=reg?'Tạo tài khoản NHT SOCCER.':'Đăng nhập để quản lý tài khoản NHT SOCCER.';document.getElementById('name').classList.toggle('hide',!reg);document.getElementById('authBtn').textContent=reg?'ĐĂNG KÝ':'ĐĂNG NHẬP';document.querySelector('.switch').textContent=reg?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}
 async function submitAuth(){if(!client)return;let email=document.getElementById('email').value.trim(),pass=document.getElementById('pass').value,name=document.getElementById('name').value.trim(),msg=document.getElementById('msg');msg.textContent='Đang xử lý...';if(!email||!pass){msg.textContent='Vui lòng nhập email và mật khẩu.';return}if(reg){if(!name){msg.textContent='Vui lòng nhập tên.';return}let r=await client.auth.signUp({email,password:pass});if(r.error){msg.textContent=r.error.message;return}if(r.data?.user)await client.from('players').insert([{user_id:r.data.user.id,email,display_name:name}]);msg.textContent='Đăng ký thành công.'}else{let r=await client.auth.signInWithPassword({email,password:pass});if(r.error){msg.textContent=r.error.message;return}msg.textContent='Đăng nhập thành công.';setTimeout(closeAuth,500)}updateAuth()}
-async function updateAuth(){if(!client)return;let r=await client.auth.getUser(),u=r?.data?.user;currentUser=u||null;const accountBtn=document.querySelector('.top-account-btn');if(accountBtn){accountBtn.title=u?'Tài khoản: '+u.email:'Đăng nhập hoặc đăng ký';accountBtn.setAttribute('aria-label',u?'Mở tài khoản '+u.email:'Đăng nhập hoặc đăng ký');accountBtn.classList.toggle('is-signed-in',!!u)}const accountEmail=document.getElementById('accountPanelEmail');if(accountEmail)accountEmail.textContent=u?.email||'';const accountRole=document.getElementById('accountPanelRole');if(accountRole)accountRole.textContent=isAdminUser(u)?'QUẢN TRỊ VIÊN NHT SOCCER':'THÀNH VIÊN NHT SOCCER';if(!u)closeAccountMenu();for(const champId of Object.keys(champs)){champHistoryRender(champId);}const activeChampId=Object.keys(champs).find(champId=>document.getElementById('page-'+champId)?.classList.contains('active'));if(activeChampId)champHistoryLoad(activeChampId);document.getElementById('user').textContent=u?(u.email+(isAdminUser(u)?' · ADMIN':'')):'Chưa đăng nhập';let b=document.getElementById('login');b.textContent=u?'ĐĂNG XUẤT':'ĐĂNG NHẬP';b.onclick=u?logout:openAuth;document.getElementById('adminNav').classList.toggle('hide',!isAdminUser(u));for(const id of allGalleryCategoryIds())document.getElementById('adminbar-'+id)?.classList.toggle('hide',!isAdminUser(u));document.getElementById('addGoalBtn')?.classList.toggle('hide',!isAdminUser(u));document.getElementById('migrateGoalImagesBtn')?.classList.toggle('hide',!isAdminUser(u));document.getElementById('civilWarAdmin')?.classList.toggle('hide',!isAdminUser(u));if(document.getElementById('page-civil-war'))cwLoad();document.getElementById('goalsAdminHint')?.classList.toggle('hide',isAdminUser(u));document.getElementById('goalsRankSetup')?.classList.toggle('hide',!isAdminUser(u));if(isAdminUser(u)){loadAdminGallery();loadSiteSettings();}updateCompetitionAccess();if(document.getElementById('page-registration')?.classList.contains('active'))loadTournamentRegistrations();if(document.getElementById('page-group-stage')?.classList.contains('active'))loadGroupStage();if(document.getElementById('page-matches')?.classList.contains('active')){loadTournamentMatches();loadKnockoutDesign();}if(goalsLoaded){renderGoals('all');renderGoals('year')}else loadGoals()}async function logout(){await client.auth.signOut();updateAuth()}
+async function updateAuth(){if(!client)return;let r=await client.auth.getUser(),u=r?.data?.user;currentUser=u||null;const accountBtn=document.querySelector('.top-account-btn');if(accountBtn){accountBtn.title=u?'Tài khoản: '+u.email:'Đăng nhập hoặc đăng ký';accountBtn.setAttribute('aria-label',u?'Mở tài khoản '+u.email:'Đăng nhập hoặc đăng ký');accountBtn.classList.toggle('is-signed-in',!!u)}const accountEmail=document.getElementById('accountPanelEmail');if(accountEmail)accountEmail.textContent=u?.email||'';const accountRole=document.getElementById('accountPanelRole');if(accountRole)accountRole.textContent=isAdminUser(u)?'QUẢN TRỊ VIÊN NHT SOCCER':'THÀNH VIÊN NHT SOCCER';if(!u)closeAccountMenu();for(const champId of Object.keys(champs)){champHistoryRender(champId);}const activeChampId=Object.keys(champs).find(champId=>document.getElementById('page-'+champId)?.classList.contains('active'));if(activeChampId)champHistoryLoad(activeChampId);document.getElementById('user').textContent=u?(u.email+(isAdminUser(u)?' · ADMIN':'')):'Chưa đăng nhập';let b=document.getElementById('login');b.textContent=u?'ĐĂNG XUẤT':'ĐĂNG NHẬP';b.onclick=u?logout:openAuth;document.getElementById('adminNav').classList.toggle('hide',!isAdminUser(u));document.getElementById('accountAdminNav')?.classList.toggle('hide',!isAdminUser(u));for(const id of allGalleryCategoryIds())document.getElementById('adminbar-'+id)?.classList.toggle('hide',!isAdminUser(u));document.getElementById('addGoalBtn')?.classList.toggle('hide',!isAdminUser(u));document.getElementById('migrateGoalImagesBtn')?.classList.toggle('hide',!isAdminUser(u));document.getElementById('civilWarAdmin')?.classList.toggle('hide',!isAdminUser(u));if(document.getElementById('page-civil-war'))cwLoad();document.getElementById('goalsAdminHint')?.classList.toggle('hide',isAdminUser(u));document.getElementById('goalsRankSetup')?.classList.toggle('hide',!isAdminUser(u));if(isAdminUser(u)){loadAdminGallery();loadSiteSettings();}updateCompetitionAccess();if(document.getElementById('page-registration')?.classList.contains('active'))loadTournamentRegistrations();if(document.getElementById('page-group-stage')?.classList.contains('active'))loadGroupStage();if(document.getElementById('page-matches')?.classList.contains('active')){loadTournamentMatches();loadKnockoutDesign();}if(goalsLoaded){renderGoals('all');renderGoals('year')}else loadGoals()}async function logout(){await client.auth.signOut();updateAuth()}
 // Đồng bộ giao diện khi Supabase hoàn tất khôi phục phiên OAuth sau khi quay về website.
 if(client){client.auth.onAuthStateChange((event)=>{if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='SIGNED_OUT'){setTimeout(()=>updateAuth(),0);}})}
 build();syncKnockoutEditorVisibility();cwRender();document.getElementById('cwChampionFile')?.addEventListener('change',e=>{const f=e.target.files?.[0],p=document.getElementById('cwChampionPreview');if(f&&p)p.src=URL.createObjectURL(f)});try{const savedPage=localStorage.getItem('nht_soccer_last_page');if(savedPage&&savedPage!=='admin'&&document.getElementById('page-'+savedPage))go(savedPage);}catch(e){}setupSearch();updateAuth();loadKnockoutDesign();loadKnockoutSlotLogos();loadLive();loadGoalStats();setTimeout(loadGoals,300);setTimeout(loadAllGalleries,300);document.getElementById('siteSettingsSql').textContent=SITE_SETTINGS_SQL;fillSiteSettingsForm();loadSiteSettings();document.getElementById('adminCategory').addEventListener('change',loadAdminGallery);
@@ -3181,4 +3182,215 @@ async function editKnockoutTitle(){if(!isAdminUser(currentUser)){openAuth();retu
 .ko-full-image-edit{position:absolute;right:10px;bottom:10px;padding:8px 11px;border-radius:8px;background:#160509d9;border:1px solid #b34b65;color:#fff;font-size:10px;font-weight:800;letter-spacing:1px;opacity:.92}
 .ko-full-image-wrap.is-admin:active{opacity:.86}
 </style>
-<script id="cw-new-champion-click-script">(function(){const KEY='nht_cw_current_champion_v2';const fallbackImg=document.getElementById('cwNewChampionImage')?.src||'';function get(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}}function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){alert('Không thể lưu thay đổi trên trình duyệt này.')}}function render(){const d=get(),img=document.getElementById('cwNewChampionImage'),name=document.getElementById('cwNewChampionName');if(img&&d.image)img.src=d.image;if(name&&d.name)name.textContent=d.name}function pickImage(){let i=document.getElementById('cwNewChampionFile');if(!i){i=document.createElement('input');i.type='file';i.id='cwNewChampionFile';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.addEventListener('change',function(){const f=i.files&&i.files[0];if(!f)return;const r=new FileReader();r.onload=function(){const d=get();d.image=r.result;save(d);render()};r.readAsDataURL(f)})}i.value='';i.click()}function editName(){const h=document.getElementById('cwNewChampionName');if(!h||h.dataset.editing)return;const old=h.textContent.trim();const input=document.createElement('input');input.className='cw-new-name-input';input.value=old;input.maxLength=100;h.dataset.editing='1';h.replaceWith(input);input.focus();input.select();let done=false;function finish(){if(done)return;done=true;const name=input.value.trim()||old;const d=get();d.name=name;save(d);const nh=document.createElement('h2');nh.id='cwNewChampionName';nh.title='Chạm để đổi tên';nh.textContent=name;input.replaceWith(nh);bind()}input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish()}if(e.key==='Escape'){input.value=old;finish()}});input.addEventListener('blur',finish)}function bind(){const p=document.getElementById('cwNewChampionPhoto'),n=document.getElementById('cwNewChampionName');if(p&&!p.dataset.bound){p.dataset.bound='1';p.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();pickImage()})}if(n&&!n.dataset.bound){n.dataset.bound='1';n.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();editName()})}}document.addEventListener('DOMContentLoaded',function(){render();bind()});render();bind()})();</script></body></html>
+<script id="cw-new-champion-click-script">(function(){const KEY='nht_cw_current_champion_v2';const fallbackImg=document.getElementById('cwNewChampionImage')?.src||'';function get(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}}function save(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){alert('Không thể lưu thay đổi trên trình duyệt này.')}}function render(){const d=get(),img=document.getElementById('cwNewChampionImage'),name=document.getElementById('cwNewChampionName');if(img&&d.image)img.src=d.image;if(name&&d.name)name.textContent=d.name}function pickImage(){let i=document.getElementById('cwNewChampionFile');if(!i){i=document.createElement('input');i.type='file';i.id='cwNewChampionFile';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.addEventListener('change',function(){const f=i.files&&i.files[0];if(!f)return;const r=new FileReader();r.onload=function(){const d=get();d.image=r.result;save(d);render()};r.readAsDataURL(f)})}i.value='';i.click()}function editName(){const h=document.getElementById('cwNewChampionName');if(!h||h.dataset.editing)return;const old=h.textContent.trim();const input=document.createElement('input');input.className='cw-new-name-input';input.value=old;input.maxLength=100;h.dataset.editing='1';h.replaceWith(input);input.focus();input.select();let done=false;function finish(){if(done)return;done=true;const name=input.value.trim()||old;const d=get();d.name=name;save(d);const nh=document.createElement('h2');nh.id='cwNewChampionName';nh.title='Chạm để đổi tên';nh.textContent=name;input.replaceWith(nh);bind()}input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish()}if(e.key==='Escape'){input.value=old;finish()}});input.addEventListener('blur',finish)}function bind(){const p=document.getElementById('cwNewChampionPhoto'),n=document.getElementById('cwNewChampionName');if(p&&!p.dataset.bound){p.dataset.bound='1';p.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();pickImage()})}if(n&&!n.dataset.bound){n.dataset.bound='1';n.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();editName()})}}document.addEventListener('DOMContentLoaded',function(){render();bind()});render();bind()})();</script>
+<style id="nht-responsive-layout-and-account-admin-final">
+/* Keep the page canvas fitted to the viewport at every browser zoom level. */
+html,body{width:100%;max-width:100%;min-width:0;margin:0;overflow-x:hidden}
+body{min-height:100%;}
+.app,.main,.content,.page{min-width:0;max-width:100%;}
+.main{width:auto;}
+.content{width:100%;}
+img,video,canvas,svg{max-width:100%;}
+/* Tablet and phone: use the same compact header/navigation pattern instead of
+   leaving a narrow desktop sidebar beside a shrunken page. */
+@media (max-width:1400px){
+  .side{position:fixed!important;left:50%!important;right:auto!important;top:70px!important;bottom:auto!important;
+    width:min(100vw,440px)!important;max-width:100vw!important;max-height:calc(100dvh - 145px)!important;height:auto!important;
+    margin:0!important;padding:8px 18px 16px!important;box-sizing:border-box!important;border:0!important;
+    border-radius:0 0 16px 16px!important;background:linear-gradient(180deg,rgba(22,5,8,.97),rgba(22,5,8,.92))!important;
+    box-shadow:0 16px 35px #0007!important;overflow-y:auto!important;overscroll-behavior:contain;
+    transform:translate(-50%,-10px)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+    transition:opacity .25s ease,transform .25s ease,visibility .25s ease!important;z-index:121!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;}
+  body.mobile-nav-open .side{transform:translate(-50%,0)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
+  .side .brand,.side .ttl,.side .sidebottom,.side #adminNav{display:none!important}
+  .side .nav{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;width:100%!important;margin:0!important;padding:0!important}
+  .side .nav>button,.side .nav .trophy-room-toggle,.side .nav .trophy-room-items>button,.side .nav .subnav>button{
+    display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;position:relative!important;
+    width:100%!important;min-height:43px!important;padding:9px 8px!important;margin:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;color:#f0dfe2!important;font-family:'Bebas Neue','Arial Narrow',Impact,sans-serif!important;
+    font-size:22px!important;font-weight:400!important;letter-spacing:1.15px!important;line-height:1.08!important;text-transform:uppercase!important;}
+  .side .nav>button.active{background:transparent!important;color:#fff!important;border-left:0!important}
+  .side .nav button>i,.side .nav button>img,.side .nav button>.member-nav-logo{display:none!important}
+  .side .nav button>span{display:block!important;width:100%!important;text-align:center!important}
+  .side .nav .trophy-room-items{display:none!important;width:100%!important;margin:0!important;padding:0 0 5px!important;border:0!important;gap:0!important}
+  .side .nav .trophy-room-group.open>.trophy-room-items{display:grid!important}
+  .side .nav .trophy-room-items>button{min-height:38px!important;font-size:18px!important}
+  .main{margin-left:0!important;width:100%!important}
+  .top{height:70px!important;padding:0 14px!important}
+  .mobile-header-logo{display:block!important;position:absolute!important;left:14px!important;top:50%!important;transform:translateY(-50%)!important;width:39px!important;height:39px!important;object-fit:contain!important;z-index:2!important}
+  .mobile-menu-btn{display:flex!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;
+    align-items:center!important;justify-content:center!important;gap:6px!important;width:auto!important;max-width:calc(100% - 150px)!important;
+    height:40px!important;min-width:88px!important;padding:0 8px!important;border:0!important;border-radius:8px!important;background:transparent!important;
+    color:#fff5f7!important;font-family:'Bebas Neue','Arial Narrow',Impact,sans-serif!important;font-size:21px!important;letter-spacing:1.2px!important;white-space:nowrap!important;overflow:hidden!important;}
+  .mobile-menu-btn #title{display:block!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+  .mobile-nav-backdrop{position:fixed!important;inset:0!important;background:rgba(0,0,0,.68)!important;backdrop-filter:blur(5px)!important;z-index:120!important;display:none!important}
+  body.mobile-nav-open .mobile-nav-backdrop{display:block!important}
+  .content{padding:20px clamp(13px,3vw,30px) 50px!important}
+}
+@media (max-width:520px){
+  .hero{padding:23px!important}.hero h1{font-size:clamp(27px,7vw,36px)!important;overflow-wrap:anywhere}
+  .grid,.show{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  .card,.box{min-width:0;padding:13px!important}.box{min-height:190px!important}
+  .matches{grid-template-columns:1fr!important}
+}
+.account-admin-nav{display:block;width:100%;min-height:45px;margin:0 0 14px;padding:11px 13px;border:1px solid #9a7138;border-radius:10px;
+  background:linear-gradient(110deg,#4b1720,#2a0b12);color:#f2ca69;font-size:11px;font-weight:950;letter-spacing:.7px;cursor:pointer}
+.account-admin-nav.hide{display:none!important}
+
+
+/* FINAL FIX: the admin entry must never appear in the sidebar,
+   including desktop-site mode on phones. Admin access stays in account panel. */
+#adminNav { display: none !important; }
+
+</style>
+
+
+<style id="nht-header-alignment-final-v4">
+/* Restore the original three-zone mobile header: crest | page selector | actions. */
+@media (max-width:1400px) {
+  .top{
+    position:relative!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:100%!important;
+    padding-left:58px!important;
+    padding-right:104px!important;
+    overflow:visible!important;
+  }
+  .mobile-header-logo{
+    position:absolute!important;
+    left:14px!important;
+    right:auto!important;
+    top:50%!important;
+    transform:translateY(-50%)!important;
+    width:39px!important;
+    height:39px!important;
+    flex:0 0 39px!important;
+  }
+  .top-header-actions{
+    position:absolute!important;
+    right:12px!important;
+    left:auto!important;
+    top:50%!important;
+    transform:translateY(-50%)!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:flex-end!important;
+    gap:3px!important;
+    width:86px!important;
+    min-width:86px!important;
+    margin:0!important;
+    flex:0 0 86px!important;
+  }
+  .top-header-actions button{
+    width:40px!important;
+    height:42px!important;
+    min-width:40px!important;
+    flex:0 0 40px!important;
+    padding:7px!important;
+  }
+  .mobile-menu-btn{
+    position:relative!important;
+    inset:auto!important;
+    left:auto!important;
+    top:auto!important;
+    transform:none!important;
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    gap:7px!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    height:42px!important;
+    padding:0 4px!important;
+    overflow:visible!important;
+    color:#fff5f7!important;
+    background:transparent!important;
+    border:0!important;
+  }
+  .mobile-menu-btn #title{
+    display:block!important;
+    flex:0 0 auto!important;
+    min-width:max-content!important;
+    max-width:none!important;
+    overflow:visible!important;
+    text-overflow:clip!important;
+    white-space:nowrap!important;
+    color:#fff5f7!important;
+  }
+  @media (max-width:390px){
+    .mobile-menu-btn #title{
+      flex:0 1 auto!important;
+      min-width:0!important;
+      max-width:calc(100% - 23px)!important;
+      overflow:hidden!important;
+      text-overflow:ellipsis!important;
+    }
+  }
+  .mobile-menu-btn .page-menu-chevron{
+    display:block!important;
+    flex:0 0 16px!important;
+    width:16px!important;
+    height:16px!important;
+    color:#fff5f7!important;
+    stroke:#fff5f7!important;
+    fill:none!important;
+    opacity:1!important;
+  }
+  .mobile-menu-btn .page-menu-chevron path{
+    stroke:#fff5f7!important;
+    fill:none!important;
+    stroke-width:2.4!important;
+  }
+}
+/* Desktop breakpoint: restore the full sidebar immediately, without drawer animation. */
+@media (min-width:1401px){
+  .side{
+    position:fixed!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;
+    width:250px!important;max-width:none!important;height:100vh!important;max-height:none!important;
+    margin:0!important;transform:none!important;opacity:1!important;visibility:visible!important;
+    pointer-events:auto!important;transition:none!important;z-index:20!important;
+    border-radius:0!important;
+  }
+  .main{margin-left:250px!important;width:calc(100% - 250px)!important;}
+  .mobile-menu-btn,.mobile-header-logo,.mobile-nav-backdrop{display:none!important;}
+}
+/* Mobile menu title sizing: reserve the right-side action area, but never
+   constrain the label to a percentage of its own flex item. */
+@media (max-width:680px){
+  .top{position:sticky!important;}
+  #mobileMenuBtn.mobile-menu-btn{
+    position:absolute!important;
+    left:50%!important;right:auto!important;top:50%!important;
+    transform:translate(-50%,-50%)!important;
+    display:flex!important;flex:0 0 auto!important;
+    align-items:center!important;justify-content:center!important;
+    gap:7px!important;
+    width:max-content!important;
+    min-width:0!important;
+    max-width:calc(100vw - 150px)!important;
+    padding:0 6px!important;
+    overflow:visible!important;
+    white-space:nowrap!important;
+  }
+  #mobileMenuBtn.mobile-menu-btn #title{
+    display:inline-block!important;
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    overflow:visible!important;
+    text-overflow:clip!important;
+    white-space:nowrap!important;
+  }
+  #mobileMenuBtn .page-menu-chevron{
+    display:block!important;flex:0 0 14px!important;
+    width:14px!important;height:14px!important;
+  }
+}
+</style>
+
+</body></html>
